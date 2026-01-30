@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pomodoro Timer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@300;500;600&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; }
+
+    @keyframes gradient-shift {
+      0%, 100% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+    }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      color: #eee;
+      background: linear-gradient(
+        -45deg,
+        #1a0a2e,
+        #2d1b4e,
+        #16213e,
+        #0f3460,
+        #1a0a2e
+      );
+      background-size: 400% 400%;
+      animation: gradient-shift 12s ease infinite;
+    }
+
+    .card {
+      background: rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-radius: 24px;
+      padding: 2.5rem;
+      text-align: center;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      box-shadow:
+        0 8px 32px rgba(0, 0, 0, 0.25),
+        0 0 0 1px rgba(255, 255, 255, 0.05) inset,
+        0 0 60px rgba(138, 43, 226, 0.15);
+    }
+
+    .timer-wrap {
+      position: relative;
+      width: 220px;
+      height: 220px;
+      margin: 1rem auto 1.5rem;
+    }
+    .timer-wrap svg {
+      transform: rotate(-90deg);
+      width: 100%;
+      height: 100%;
+    }
+    .timer-ring-bg {
+      fill: none;
+      stroke: rgba(255, 255, 255, 0.08);
+      stroke-width: 8;
+    }
+    .timer-ring {
+      fill: none;
+      stroke-width: 8;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 0.2s linear, stroke 0.3s ease;
+    }
+    .timer-wrap .timer {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      margin: 0;
+      font-family: 'Roboto Mono', 'Fira Code', monospace;
+      font-size: 2.5rem;
+      font-weight: 300;
+      letter-spacing: 0.05em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .modes { display: flex; gap: 0.5rem; justify-content: center; margin-bottom: 1rem; }
+    .modes button {
+      padding: 0.4rem 1rem;
+      font-size: 0.9rem;
+      background: rgba(255, 255, 255, 0.1);
+      color: #e9d5ff;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+    .modes button.active { background: rgba(139, 92, 246, 0.4); border-color: rgba(167, 139, 250, 0.5); }
+    .modes button:hover:not(.active) { background: rgba(255, 255, 255, 0.15); }
+
+    .message { font-size: 1.25rem; min-height: 1.5em; color: #e9d5ff; }
+
+    .buttons { display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap; }
+    .alarm-active .buttons { display: none; }
+    .stop-alarm-wrap { display: none; margin-top: 0.5rem; }
+    .alarm-active .stop-alarm-wrap { display: block; }
+    @keyframes alarm-pulse {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.6); }
+      50% { transform: scale(1.02); box-shadow: 0 0 0 16px rgba(239, 68, 68, 0); }
+    }
+    .stop-alarm-btn {
+      padding: 1rem 2.5rem;
+      font-size: 1.25rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+      color: #fff;
+      border: none;
+      border-radius: 9999px;
+      cursor: pointer;
+      animation: alarm-pulse 1.5s ease-in-out infinite;
+      box-shadow: 0 4px 24px rgba(239, 68, 68, 0.4);
+    }
+    .stop-alarm-btn:hover { filter: brightness(1.1); }
+
+    .stats { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid rgba(255,255,255,0.1); }
+    .stats-label { font-size: 0.95rem; color: rgba(255,255,255,0.8); margin-bottom: 0.35rem; }
+    .stats-label #stats-count { font-weight: 700; color: #e9d5ff; }
+    .stats-pills { display: flex; gap: 0.35rem; justify-content: center; flex-wrap: wrap; margin-top: 0.5rem; min-height: 14px; }
+    .stats-pill { width: 10px; height: 10px; border-radius: 50%; background: rgba(167, 139, 250, 0.7); flex-shrink: 0; }
+
+    button {
+      padding: 0.75rem 1.75rem;
+      border: none;
+      border-radius: 9999px;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.3s, filter 0.2s;
+    }
+    button:active { transform: scale(0.98); }
+
+    .start {
+      background: linear-gradient(135deg, #4ade80 0%, #22c55e 100%);
+      color: #14532d;
+      font-weight: 600;
+      box-shadow: 0 4px 15px rgba(74, 222, 128, 0.3);
+    }
+    .start:hover {
+      box-shadow: 0 0 28px rgba(74, 222, 128, 0.6), 0 4px 15px rgba(74, 222, 128, 0.3);
+      filter: brightness(1.05);
+    }
+
+    .pause {
+      background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
+      color: #422006;
+      box-shadow: 0 4px 15px rgba(251, 191, 36, 0.25);
+    }
+    .pause:hover {
+      box-shadow: 0 0 24px rgba(251, 191, 36, 0.5), 0 4px 15px rgba(251, 191, 36, 0.25);
+      filter: brightness(1.05);
+    }
+
+    .reset {
+      background: linear-gradient(135deg, #64748b 0%, #475569 100%);
+      color: #f1f5f9;
+      box-shadow: 0 4px 15px rgba(100, 116, 139, 0.25);
+    }
+    .reset:hover {
+      box-shadow: 0 0 24px rgba(148, 163, 184, 0.4), 0 4px 15px rgba(100, 116, 139, 0.25);
+      filter: brightness(1.08);
+    }
+  </style>
+</head>
+<body>
+  <div class="card" id="card">
+    <div class="modes" role="tablist" aria-label="Pomodoro mode">
+      <button type="button" class="mode-btn active" role="tab" aria-selected="true" data-minutes="25" data-label="Focus">Focus</button>
+      <button type="button" class="mode-btn" role="tab" aria-selected="false" data-minutes="5" data-label="Short Break">Short Break</button>
+      <button type="button" class="mode-btn" role="tab" aria-selected="false" data-minutes="15" data-label="Long Break">Long Break</button>
+    </div>
+    <div class="timer-wrap">
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <circle class="timer-ring-bg" cx="50" cy="50" r="45" />
+        <circle class="timer-ring" id="ring" cx="50" cy="50" r="45" />
+      </svg>
+      <div class="timer" id="display">25:00</div>
+    </div>
+    <div class="message" id="message"></div>
+    <div class="controls-row" id="controls-row">
+      <div class="buttons">
+        <button class="start" id="start">Start</button>
+        <button class="pause" id="pause">Pause</button>
+        <button class="reset" id="reset">Reset</button>
+      </div>
+      <div class="stop-alarm-wrap">
+        <button type="button" class="stop-alarm-btn" id="stop-alarm">Stop Alarm</button>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stats-label">Today's Focus: <span id="stats-count">0</span></div>
+      <div class="stats-pills" id="stats-pills" aria-hidden="true"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var STORAGE_KEY = 'pomodoro-focus-today';
+      var DEFAULT_MINUTES = 25;
+      var totalSeconds = DEFAULT_MINUTES * 60;
+      var remaining = totalSeconds;
+      var endTime = null;
+      var intervalId = null;
+      var alarmRinging = false;
+      var alarmBeepIntervalId = null;
+      var modeLabel = 'Focus';
+      var display = document.getElementById('display');
+      var messageEl = document.getElementById('message');
+      var ring = document.getElementById('ring');
+      var cardEl = document.getElementById('card');
+      var statsCountEl = document.getElementById('stats-count');
+      var statsPillsEl = document.getElementById('stats-pills');
+      var RING_CIRCUMFERENCE = 2 * Math.PI * 45;
+
+      function getTodayKey() {
+        return new Date().toISOString().slice(0, 10);
+      }
+
+      function loadFocusCount() {
+        try {
+          var raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return 0;
+          var data = JSON.parse(raw);
+          if (data.date !== getTodayKey()) {
+            saveFocusCount(0);
+            return 0;
+          }
+          return typeof data.count === 'number' ? data.count : 0;
+        } catch (_) { return 0; }
+      }
+
+      function saveFocusCount(count) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({ date: getTodayKey(), count: count }));
+        } catch (_) {}
+      }
+
+      function renderStats() {
+        var count = loadFocusCount();
+        statsCountEl.textContent = count;
+        statsPillsEl.innerHTML = '';
+        for (var i = 0; i < count; i++) {
+          var pill = document.createElement('span');
+          pill.className = 'stats-pill';
+          pill.setAttribute('aria-hidden', 'true');
+          statsPillsEl.appendChild(pill);
+        }
+      }
+
+      var audioContext = null;
+      function initAudio() {
+        if (audioContext) return;
+        audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      function playTone(freq, startTime, duration) {
+        var osc = audioContext.createOscillator();
+        var gain = audioContext.createGain();
+        osc.connect(gain);
+        gain.connect(audioContext.destination);
+        osc.frequency.value = freq;
+        osc.type = 'sine';
+        gain.gain.setValueAtTime(0.12, startTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, startTime + duration);
+        osc.start(startTime);
+        osc.stop(startTime + duration);
+      }
+      function playDoubleBeep() {
+        initAudio();
+        if (audioContext.state === 'suspended') audioContext.resume();
+        var t0 = audioContext.currentTime;
+        playTone(440, t0, 0.08);
+        playTone(440, t0 + 0.18, 0.08);
+      }
+      function playAlarmBeep() {
+        if (!audioContext || audioContext.state === 'suspended') return;
+        var t0 = audioContext.currentTime;
+        playTone(880, t0, 0.12);
+        playTone(880, t0 + 0.15, 0.12);
+      }
+      function startLoopingAlarm() {
+        initAudio();
+        if (audioContext.state === 'suspended') audioContext.resume();
+        playAlarmBeep();
+        alarmBeepIntervalId = setInterval(playAlarmBeep, 1000);
+      }
+      function stopLoopingAlarm() {
+        if (alarmBeepIntervalId) {
+          clearInterval(alarmBeepIntervalId);
+          alarmBeepIntervalId = null;
+        }
+      }
+
+      function formatTime(sec) {
+        var m = Math.floor(sec / 60);
+        var s = sec % 60;
+        return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+      }
+
+      function getRingColor() {
+        if (remaining < 60) return '#ef4444';
+        if (remaining <= totalSeconds * 0.5) return '#fbbf24';
+        return '#4ade80';
+      }
+
+      function updateDisplay() {
+        display.textContent = formatTime(remaining);
+        document.title = remaining > 0 ? formatTime(remaining) + ' - ' + modeLabel : (alarmRinging ? "Time's up! - Stop the alarm" : "Time's up! - Pomodoro");
+        var progress = totalSeconds > 0 ? remaining / totalSeconds : 0;
+        ring.style.strokeDasharray = RING_CIRCUMFERENCE;
+        ring.style.strokeDashoffset = RING_CIRCUMFERENCE * (1 - progress);
+        ring.style.stroke = getRingColor();
+        if (remaining <= 0 && !alarmRinging) {
+          clearInterval(intervalId);
+          intervalId = null;
+          endTime = null;
+          alarmRinging = true;
+          messageEl.textContent = "Time's up!";
+          cardEl.classList.add('alarm-active');
+          startLoopingAlarm();
+        }
+      }
+
+      function tick() {
+        remaining = Math.max(0, Math.ceil((endTime - Date.now()) / 1000));
+        updateDisplay();
+      }
+
+      function startTimer() {
+        if (intervalId) return;
+        messageEl.textContent = '';
+        if (remaining <= 0) remaining = totalSeconds;
+        endTime = Date.now() + remaining * 1000;
+        intervalId = setInterval(tick, 1000);
+        updateDisplay();
+        playDoubleBeep();
+      }
+
+      function pauseTimer(skipBeep) {
+        if (intervalId) {
+          clearInterval(intervalId);
+          intervalId = null;
+          if (endTime != null) remaining = Math.max(0, Math.ceil((endTime - Date.now()) / 1000));
+          endTime = null;
+          if (!skipBeep) playDoubleBeep();
+        }
+      }
+
+      function resetTimer() {
+        pauseTimer(true);
+        remaining = totalSeconds;
+        messageEl.textContent = '';
+        updateDisplay();
+      }
+
+      function stopAlarm() {
+        if (!alarmRinging) return;
+        stopLoopingAlarm();
+        alarmRinging = false;
+        cardEl.classList.remove('alarm-active');
+        messageEl.textContent = '';
+        remaining = totalSeconds;
+        document.title = formatTime(remaining) + ' - ' + modeLabel;
+        if (modeLabel === 'Focus') {
+          var count = loadFocusCount() + 1;
+          saveFocusCount(count);
+          renderStats();
+        }
+        updateDisplay();
+      }
+
+      function applyMode(minutes, label) {
+        if (intervalId || alarmRinging) return;
+        var min = parseInt(minutes, 10);
+        totalSeconds = min * 60;
+        remaining = totalSeconds;
+        modeLabel = label;
+        messageEl.textContent = '';
+        document.querySelectorAll('.mode-btn').forEach(function (b) {
+          var isActive = parseInt(b.getAttribute('data-minutes'), 10) === min;
+          b.classList.toggle('active', isActive);
+          b.setAttribute('aria-selected', isActive);
+        });
+        updateDisplay();
+      }
+
+      document.getElementById('start').onclick = startTimer;
+      document.getElementById('pause').onclick = pauseTimer;
+      document.getElementById('reset').onclick = resetTimer;
+      document.getElementById('stop-alarm').onclick = stopAlarm;
+
+      document.querySelectorAll('.mode-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          applyMode(this.getAttribute('data-minutes'), this.getAttribute('data-label'));
+        });
+      });
+
+      document.addEventListener('keydown', function (e) {
+        var inInput = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '');
+        if (alarmRinging) {
+          if (e.key === ' ' || e.key === 'Escape') {
+            e.preventDefault();
+            stopAlarm();
+          }
+          return;
+        }
+        if (e.key === ' ' && !inInput) {
+          e.preventDefault();
+          if (intervalId) pauseTimer(); else startTimer();
+        }
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          resetTimer();
+        }
+      });
+
+      renderStats();
+      updateDisplay();
+    })();
+  </script>
+</body>
+</html>
